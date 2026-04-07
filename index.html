@@ -9,6 +9,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300..800&display=swap" rel="stylesheet" />
+    <script>
+      // Override API URL for deployed backend
+      const originalFetch = window.fetch;
+      window.fetch = function(url, config) {
+        if (typeof url === 'string' && url.startsWith('port/5000')) {
+          url = url.replace('port/5000', 'https://nagriq-1.onrender.com');
+        }
+        return originalFetch(url, config);
+      };
+    </script>
     <script type="module" crossorigin src="./assets/index-CeqOfeSW.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-qZNf9KSo.css">
   </head>
