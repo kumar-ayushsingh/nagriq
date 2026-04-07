@@ -10,26 +10,28 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300..800&display=swap" rel="stylesheet" />
     <script>
-      // Override API URL for deployed backend
-      const API_BASE = 'https://nagriq-1.onrender.com';
-      const originalFetch = window.fetch;
+      // Configure API endpoint BEFORE the app loads
+      window.__API_URL__ = 'https://nagriq-1.onrender.com';
       
-      window.fetch = function(url, config) {
+      // Override fetch to intercept all requests
+      const originalFetch = window.fetch;
+      window.fetch = function(url, options) {
         if (typeof url === 'string') {
-          // Fix hardcoded port/5000 path
+          console.log('Original URL:', url);
+          
+          // If URL contains the hardcoded port/5000
           if (url.includes('port/5000')) {
-            url = url.replace('port/5000', API_BASE);
+            url = url.replace('port/5000', window.__API_URL__);
+            console.log('Replaced URL:', url);
           }
-          // Also handle relative paths starting with /
+          // If it's a relative path to /api
           else if (url.startsWith('/api/')) {
-            url = API_BASE + url;
+            url = window.__API_URL__ + url;
+            console.log('Prefixed URL:', url);
           }
         }
-        return originalFetch(url, config);
+        return originalFetch.apply(this, [url, options]);
       };
-      
-      // Also override window.location if needed
-      console.log('API client configured to use:', API_BASE);
     </script>
     <script type="module" crossorigin src="./assets/index-CeqOfeSW.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-qZNf9KSo.css">
