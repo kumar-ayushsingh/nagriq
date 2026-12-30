@@ -1,6 +1,7 @@
-from pydantic import BaseModel, EmailStr
-from typing import Optional, List
 from datetime import datetime
+from typing import List, Optional
+
+from pydantic import BaseModel
 
 
 class OTPRequest(BaseModel):
@@ -62,6 +63,9 @@ class SchemeResponse(BaseModel):
     max_income: Optional[float]
     required_documents: List[str]
     benefits: str
+    benefit_amount: Optional[str] = None
+    category: str = "general"
+    link: Optional[str] = None
     
     class Config:
         from_attributes = True
@@ -120,4 +124,8 @@ class SchemeMatchResponse(BaseModel):
     name: str
     code: str
     eligibility_score: float
+    is_eligible: bool = False
     reasons: List[str]
+    failed_criteria: List[str] = []
+    ministry: Optional[str] = None
+    benefits: Optional[str] = None

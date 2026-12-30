@@ -2,8 +2,7 @@
 Seed script to populate database with sample schemes
 Run this after creating the database tables
 """
-from sqlalchemy.orm import Session
-from app.database import SessionLocal, engine, Base
+from app.database import Base, SessionLocal, engine
 from app.models.models import Scheme
 
 
@@ -153,7 +152,7 @@ def seed_schemes():
             db.add(scheme)
     
     db.commit()
-    print(f"✅ Seeded {len(schemes)} schemes into database")
+    print(f"[OK] Seeded {len(schemes)} schemes into database")
     db.close()
 
 

@@ -1,24 +1,25 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
 from app.database import get_db
 from app.models.models import User
-from app.schemas.schemas import UserCreate, UserUpdate, UserResponse
+from app.schemas.schemas import UserCreate, UserResponse, UserUpdate
+from app.security import get_current_user
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
 
 @router.post("/register", response_model=UserResponse)
 def register_user(request: UserCreate, db: Session = Depends(get_db)):
-    """Register a new user"""
-    # Check if phone number already exists
+    """Register a new user."""
     existing_user = db.query(User).filter(User.phone_number == request.phone_number).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Phone number already registered"
+            detail="Phone number already registered",
         )
-    
-    # Create new user
+
     user = User(
         phone_number=request.phone_number,
         name=request.name,
@@ -27,39 +28,56 @@ def register_user(request: UserCreate, db: Session = Depends(get_db)):
         annual_income=request.annual_income,
         caste_category=request.caste_category,
         gender=request.gender,
-        dob=request.dob
+        dob=request.dob,
     )
-    
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Phone number already registered",
+        )
     db.refresh(user)
-    
     return user
 
 
 @router.get("/profile/{user_id}", response_model=UserResponse)
-def get_user_profile(user_id: int, db: Session = Depends(get_db)):
-    """Get user profile"""
+def get_user_profile(
+    user_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get authenticated user's own profile."""
+    if user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only view your own profile.",
+        )
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return user
 
 
 @router.put("/profile/{user_id}", response_model=UserResponse)
-def update_user_profile(user_id: int, request: UserUpdate, db: Session = Depends(get_db)):
-    """Update user profile"""
+def update_user_profile(
+    user_id: int,
+    request: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Update authenticated user's own profile."""
+    if user_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only update your own profile.",
+        )
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
-    
-    # Update fields
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
     if request.name is not None:
         user.name = request.name
     if request.aadhar_number is not None:
@@ -74,20 +92,32 @@ def update_user_profile(user_id: int, request: UserUpdate, db: Session = Depends
         user.gender = request.gender
     if request.dob is not None:
         user.dob = request.dob
-    
-    db.commit()
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Aadhaar number is already linked to another account.",
+        )
     db.refresh(user)
-    
     return user
 
 
 @router.get("/by-phone/{phone_number}", response_model=UserResponse)
-def get_user_by_phone(phone_number: str, db: Session = Depends(get_db)):
-    """Get user by phone number"""
+def get_user_by_phone(
+    phone_number: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get authenticated user by their own phone number."""
+    if phone_number != current_user.phone_number:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only access your own account.",
+        )
     user = db.query(User).filter(User.phone_number == phone_number).first()
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     return user
