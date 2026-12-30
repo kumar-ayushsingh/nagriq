@@ -1,7 +1,6 @@
-fastapi>=0.100
-uvicorn>=0.20
-sqlalchemy>=2.0
-pydantic>=2.0
-python-multipart>=0.0.6
-requests>=2.31
-aiosqlite>=0.17
+fastapi==0.165.0
+uvicorn==0.54.0
+sqlalchemy==2.1.10
+pydantic==2.14.4
+python-multipart==0.0.34
+psycopg2-binary==2.9.13

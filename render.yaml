@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: nagriq
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: ENV
+        value: production
+      - key: DEMO_MODE
+        value: "false"
+      - key: MOCK_SMS_RETURN_OTP
+        value: "false"
+      - key: OTP_EXPIRE_MINUTES
+        value: "5"
+      - key: OTP_MAX_ATTEMPTS
+        value: "5"
+      - key: JWT_EXPIRE_HOURS
+        value: "24"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: ""
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nagriq-db
+          property: connectionString
+
+databases:
+  - name: nagriq-db
+    plan: free
+    databaseName: nagriq
+    user: nagriq

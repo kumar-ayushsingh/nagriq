@@ -33,23 +33,58 @@ def _get_bool(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
+ENV: str = os.getenv("ENV", "development").strip().lower()
+IS_PRODUCTION: bool = ENV == "production"
+
+
+def normalize_database_url(url: str) -> str:
+    """Normalize Render/Heroku postgres:// URLs to SQLAlchemy 2.x postgresql:// format."""
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://") :]
+    return url
+
+
+DATABASE_URL: str = normalize_database_url(os.getenv("DATABASE_URL", "sqlite:///./nagriq.db"))
+
 DEMO_MODE: bool = _get_bool("DEMO_MODE", False)
 DEMO_PHONE: str = "9999999999"
 DEMO_OTP: str = "123456"
 
 OTP_EXPIRE_MINUTES: int = int(os.getenv("OTP_EXPIRE_MINUTES", "5"))
 OTP_MAX_ATTEMPTS: int = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
-# Only return raw OTP in API responses when DEMO_MODE=true or explicitly opted in.
-MOCK_SMS_RETURN_OTP: bool = _get_bool("MOCK_SMS_RETURN_OTP", False)
+# Never return non-demo raw OTPs in production.
+MOCK_SMS_RETURN_OTP: bool = _get_bool("MOCK_SMS_RETURN_OTP", False) and not IS_PRODUCTION
 
 _DEFAULT_JWT_SECRET = "nagriq-dev-secret-change-in-production"
 JWT_SECRET: str = os.getenv("JWT_SECRET", _DEFAULT_JWT_SECRET)
-if JWT_SECRET == _DEFAULT_JWT_SECRET:
-    logger.warning("Using default development JWT_SECRET. Set JWT_SECRET env var in production.")
-
 JWT_EXPIRE_HOURS: int = int(os.getenv("JWT_EXPIRE_HOURS", "24"))
 
-_DEFAULT_CORS = "http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000,http://127.0.0.1:3000"
-CORS_ORIGINS: list[str] = [
-    origin.strip() for origin in os.getenv("CORS_ORIGINS", _DEFAULT_CORS).split(",") if origin.strip()
-]
+
+def validate_production_config() -> None:
+    """Fail fast on insecure configuration when ENV=production."""
+    if not IS_PRODUCTION:
+        if JWT_SECRET == _DEFAULT_JWT_SECRET:
+            logger.warning("Using default development JWT_SECRET. Set JWT_SECRET env var in production.")
+        return
+
+    if not JWT_SECRET or JWT_SECRET == _DEFAULT_JWT_SECRET or len(JWT_SECRET) < 32:
+        raise RuntimeError(
+            "Insecure production config: JWT_SECRET must be set to a unique value of at least 32 characters when ENV=production."
+        )
+
+
+_raw_cors = os.getenv("CORS_ORIGINS")
+if _raw_cors is None:
+    # Single-service production serves frontend + API on the same origin (no CORS needed).
+    CORS_ORIGINS: list[str] = [] if IS_PRODUCTION else [
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+else:
+    CORS_ORIGINS = [
+        origin.strip()
+        for origin in _raw_cors.split(",")
+        if origin.strip() and origin.strip() != "*"
+    ]

@@ -10,10 +10,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300..800&display=swap" rel="stylesheet" />
     <script>
-      // Configure API endpoint BEFORE the app loads (local backend in dev, Render in prod)
-      window.__API_URL__ = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-        ? 'http://localhost:5000'
-        : 'https://nagriq-1.onrender.com';
+      // Same-origin API endpoint (FastAPI serves both frontend and API on one URL)
+      window.__API_URL__ = window.location.origin;
 
       // Override fetch to rewrite placeholder/relative /api/ calls to window.__API_URL__
       const originalFetch = window.fetch;
@@ -28,8 +26,8 @@
         return originalFetch.apply(this, [url, options]);
       };
     </script>
-    <script type="module" crossorigin src="./assets/index-CeqOfeSW.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-qZNf9KSo.css">
+    <script type="module" crossorigin src="/assets/index-CeqOfeSW.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-qZNf9KSo.css">
   </head>
   <body>
     <div id="root"></div>

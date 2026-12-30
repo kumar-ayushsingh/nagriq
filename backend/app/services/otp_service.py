@@ -1,12 +1,16 @@
+import logging
 import random
 import re
 import string
 from datetime import datetime, timedelta
+
 from sqlalchemy.orm import Session
 
 from app import config
 from app.models.models import OTPRecord, User
 from app.security import create_access_token, serialize_user
+
+logger = logging.getLogger(__name__)
 
 _PHONE_RE = re.compile(r"^[0-9]{10}$")
 _OTP_RE = re.compile(r"^[0-9]{6}$")
@@ -38,7 +42,7 @@ class OTPService:
 
     @staticmethod
     def send_otp(phone_number: str, db: Session) -> dict:
-        """Generate, store, and simulate sending an OTP."""
+        """Generate, store, and simulate sending an OTP (never logs raw OTP in production)."""
         is_demo = OTPService._is_demo_login(phone_number)
         otp = config.DEMO_OTP if is_demo else OTPService.generate_otp()
         expires_at = datetime.utcnow() + timedelta(minutes=config.OTP_EXPIRE_MINUTES)
@@ -61,9 +65,13 @@ class OTPService:
         db.commit()
         db.refresh(otp_record)
 
-        # Mock SMS delivery: log to backend console
-        label = "DEMO OTP" if is_demo else "OTP"
-        print(f"[{label}] {phone_number}: {otp} (expires in {config.OTP_EXPIRE_MINUTES} min)", flush=True)
+        masked = f"******{phone_number[-4:]}"
+        if config.IS_PRODUCTION:
+            # Never log raw OTP values in production
+            logger.info(f"Mock SMS OTP issued for {masked} (expires in {config.OTP_EXPIRE_MINUTES} min, demo={is_demo})")
+        else:
+            label = "DEMO OTP" if is_demo else "OTP"
+            print(f"[{label}] {masked}: {otp} (expires in {config.OTP_EXPIRE_MINUTES} min)", flush=True)
 
         response = {
             "success": True,
@@ -72,8 +80,9 @@ class OTPService:
         }
         if is_demo:
             response["demo"] = f"Demo OTP: {config.DEMO_OTP}"
-            response["otp"] = config.DEMO_OTP
-        elif config.MOCK_SMS_RETURN_OTP:
+            if not config.IS_PRODUCTION:
+                response["otp"] = config.DEMO_OTP
+        elif config.MOCK_SMS_RETURN_OTP and not config.IS_PRODUCTION:
             response["demo"] = f"Mock SMS OTP: {otp}"
             response["otp"] = otp
         return response
@@ -86,8 +95,9 @@ class OTPService:
             return user
 
         if OTPService._is_demo_login(phone_number):
+            # Dedicated fake test account for demo mode only
             user = User(
-                phone_number=phone_number,
+                phone_number=config.DEMO_PHONE,
                 name="Ramesh Kumar",
                 state="Telangana",
                 district="Warangal",
@@ -106,7 +116,7 @@ class OTPService:
                 is_verified=True,
             )
         db.add(user)
-        db.flush()  # Assigns user.id within current transaction
+        db.flush()
         return user
 
     @staticmethod
@@ -156,7 +166,6 @@ class OTPService:
                 "message": f"Invalid OTP. {remaining} attempt(s) remaining.",
             }
 
-        # Valid OTP: mark consumed, get/create user, issue signed JWT
         otp_record.is_verified = True
         user = OTPService._get_or_create_user(phone_number, db)
         otp_record.user_id = user.id

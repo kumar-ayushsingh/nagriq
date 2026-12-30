@@ -1,13 +1,17 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
-WORKDIR /app
+WORKDIR /srv/nagriq
 
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/requirements.txt ./backend/requirements.txt
+RUN pip install --no-cache-dir -r ./backend/requirements.txt
 
-COPY backend/app ./app
-COPY backend/seed_schemes.py ./seed_schemes.py
+COPY index.html ./index.html
+COPY assets ./assets
+COPY backend/app ./backend/app
+COPY backend/seed_schemes.py ./backend/seed_schemes.py
+
+WORKDIR /srv/nagriq/backend
 
 EXPOSE 5000
 
-CMD ["sh", "-c", "python seed_schemes.py && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-5000}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-5000}"]
